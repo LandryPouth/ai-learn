@@ -42,10 +42,10 @@ Chaîne simple `s1 → s2 → s3 → s4` : les quatre stories modifient `bin/lib
 
 ## Stories
 
-1. **story-11-01-second-avis-ia-mesure** — walking skeleton : prédiction `--by ia` → comparaison à `--resolve` → `debug.json` → `status` → §3sexies.
-2. **story-11-02-pannes-semantiques**
-3. **story-11-03-symptome-de-production**
-4. **story-11-04-regression-dans-l-historique**
+1. [story-11-01-second-avis-ia-mesure](story-11-01-second-avis-ia-mesure/spec.md) — walking skeleton : prédiction `--by ia` → comparaison à `--resolve` → `debug.json` → `status` → §3sexies.
+2. [story-11-02-pannes-semantiques](story-11-02-pannes-semantiques/spec.md)
+3. [story-11-03-symptome-de-production](story-11-03-symptome-de-production/spec.md)
+4. [story-11-04-regression-dans-l-historique](story-11-04-regression-dans-l-historique/spec.md)
 
 ## Context Strategy
 

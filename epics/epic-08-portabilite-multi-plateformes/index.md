@@ -39,10 +39,10 @@ s1
 
 ## Stories
 
-1. **story-08-01-garde-opencode**
-2. **story-08-02-norm-opencode-spike**
-3. **story-08-03-commandes-en-skills**
-4. **story-08-04-windows-natif**
+1. [story-08-01-garde-opencode](story-08-01-garde-opencode/spec.md)
+2. [story-08-02-norm-opencode-spike](story-08-02-norm-opencode-spike/story.md)
+3. [story-08-03-commandes-en-skills](story-08-03-commandes-en-skills/spec.md)
+4. [story-08-04-windows-natif](story-08-04-windows-natif/spec.md)
 
 ## Context Strategy
 

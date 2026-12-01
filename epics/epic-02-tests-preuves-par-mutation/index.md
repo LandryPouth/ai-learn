@@ -84,12 +84,12 @@ touche `bin/lib/tracks/tests.js`) — également parallélisables une fois `s3` 
 
 ## Stories
 
-1. **story-02-01-mutation-de-bout-en-bout**
-2. **story-02-02-banque-operateurs-par-stack**
-3. **story-02-03-verify-exige-mutation**
-4. **story-02-04-audit-mutation-check-status**
-5. **story-02-05-ledger-tests-cross-projet**
-6. **story-02-06-protocole-mutation**
+1. [story-02-01-mutation-de-bout-en-bout](story-02-01-mutation-de-bout-en-bout/spec.md)
+2. [story-02-02-banque-operateurs-par-stack](story-02-02-banque-operateurs-par-stack/spec.md)
+3. [story-02-03-verify-exige-mutation](story-02-03-verify-exige-mutation/spec.md)
+4. [story-02-04-audit-mutation-check-status](story-02-04-audit-mutation-check-status/spec.md)
+5. [story-02-05-ledger-tests-cross-projet](story-02-05-ledger-tests-cross-projet/spec.md)
+6. [story-02-06-protocole-mutation](story-02-06-protocole-mutation/story.md)
 
 ## Context Strategy
 

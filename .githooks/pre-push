@@ -8,9 +8,9 @@
 # Only becomes active once per clone, after:
 #   git config core.hooksPath .githooks
 
-echo "→ pre-push: npm test"
+echo "→ pre-push: test suite (skipped when ai-flow proved this tree)"
 
-if ! npm test; then
+if ! { ai-flow proved --hook pre-push || npm test; }; then
   echo "✗ Tests failing — push cancelled (use --no-verify to force)." >&2
   exit 1
 fi

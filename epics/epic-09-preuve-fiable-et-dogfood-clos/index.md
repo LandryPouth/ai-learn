@@ -49,13 +49,13 @@ L'ordre des stories suit l'urgence plutôt que le parcours : `s1` arrête une co
 
 ## Stories
 
-1. **story-09-01-ledgers-propres**
-2. **story-09-02-checkpoint-honnete**
-3. **story-09-03-garde-fou-sans-angle-mort**
-4. **story-09-04-scaffold-au-bon-endroit**
-5. **story-09-05-norme-a-la-relecture**
-6. **story-09-06-revisite-de-memoire**
-7. **story-09-07-sorties-claires-et-dogfood-clos**
+1. [story-09-01-ledgers-propres](story-09-01-ledgers-propres/spec.md)
+2. [story-09-02-checkpoint-honnete](story-09-02-checkpoint-honnete/spec.md)
+3. [story-09-03-garde-fou-sans-angle-mort](story-09-03-garde-fou-sans-angle-mort/spec.md)
+4. [story-09-04-scaffold-au-bon-endroit](story-09-04-scaffold-au-bon-endroit/spec.md)
+5. [story-09-05-norme-a-la-relecture](story-09-05-norme-a-la-relecture/spec.md)
+6. [story-09-06-revisite-de-memoire](story-09-06-revisite-de-memoire/spec.md)
+7. [story-09-07-sorties-claires-et-dogfood-clos](story-09-07-sorties-claires-et-dogfood-clos/spec.md)
 
 ## Context Strategy
 
