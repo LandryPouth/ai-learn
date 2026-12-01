@@ -63,12 +63,12 @@ branches parallèles.
 
 ## Stories
 
-1. **story-01-01-trois-etats-du-verdict**
-2. **story-01-02-preuve-perimee-a-reprouver**
-3. **story-01-03-predictions-donnees**
-4. **story-01-04-verify-exige-predictions**
-5. **story-01-05-pilotage-cli**
-6. **story-01-06-depot-tient-ses-promesses**
+1. [story-01-01-trois-etats-du-verdict](story-01-01-trois-etats-du-verdict/spec.md)
+2. [story-01-02-preuve-perimee-a-reprouver](story-01-02-preuve-perimee-a-reprouver/spec.md)
+3. [story-01-03-predictions-donnees](story-01-03-predictions-donnees/spec.md)
+4. [story-01-04-verify-exige-predictions](story-01-04-verify-exige-predictions/spec.md)
+5. [story-01-05-pilotage-cli](story-01-05-pilotage-cli/spec.md)
+6. [story-01-06-depot-tient-ses-promesses](story-01-06-depot-tient-ses-promesses/story.md)
 
 ## Context Strategy
 

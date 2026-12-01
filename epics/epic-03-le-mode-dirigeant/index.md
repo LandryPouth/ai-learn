@@ -37,10 +37,10 @@ s1
 
 ## Stories
 
-1. **story-03-01-mode-dans-guard-json**
-2. **story-03-02-mode-se-merite**
-3. **story-03-03-tier-revue-sourcee**
-4. **story-03-04-check-en-dirigeant**
+1. [story-03-01-mode-dans-guard-json](story-03-01-mode-dans-guard-json/spec.md)
+2. [story-03-02-mode-se-merite](story-03-02-mode-se-merite/spec.md)
+3. [story-03-03-tier-revue-sourcee](story-03-03-tier-revue-sourcee/spec.md)
+4. [story-03-04-check-en-dirigeant](story-03-04-check-en-dirigeant/spec.md)
 
 ## Context Strategy
 

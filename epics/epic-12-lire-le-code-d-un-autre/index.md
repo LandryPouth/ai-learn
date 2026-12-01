@@ -51,10 +51,10 @@ s3 ── s4
 
 ## Stories
 
-1. **story-12-01-prediction-de-lecture** — walking skeleton : prédiction → révélation validée contre la source → score → `predictionsRequired`.
-2. **story-12-02-carte-du-code-verifiee**
-3. **story-12-03-kata-de-revue**
-4. **story-12-04-kata-sur-code-d-autrui**
+1. [story-12-01-prediction-de-lecture](story-12-01-prediction-de-lecture/spec.md) — walking skeleton : prédiction → révélation validée contre la source → score → `predictionsRequired`.
+2. [story-12-02-carte-du-code-verifiee](story-12-02-carte-du-code-verifiee/spec.md)
+3. [story-12-03-kata-de-revue](story-12-03-kata-de-revue/spec.md)
+4. [story-12-04-kata-sur-code-d-autrui](story-12-04-kata-sur-code-d-autrui/spec.md)
 
 ## Context Strategy
 

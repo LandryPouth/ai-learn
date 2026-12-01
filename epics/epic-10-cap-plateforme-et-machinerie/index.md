@@ -65,13 +65,13 @@ Les branches partagent `commands/learn.md`, `bin/lib/check.js`, `bin/lib/status.
 
 ## Stories
 
-1. **story-10-01-quatre-commandes**
-2. **story-10-02-profil-apprenant**
-3. **story-10-03-progression-plateforme**
-4. **story-10-04-incident-de-code**
-5. **story-10-05-incident-auto-et-environnement**
-6. **story-10-06-analyse-de-pertinence**
-7. **story-10-07-bilan-de-fin-de-projet**
+1. [story-10-01-quatre-commandes](story-10-01-quatre-commandes/spec.md)
+2. [story-10-02-profil-apprenant](story-10-02-profil-apprenant/spec.md)
+3. [story-10-03-progression-plateforme](story-10-03-progression-plateforme/spec.md)
+4. [story-10-04-incident-de-code](story-10-04-incident-de-code/spec.md)
+5. [story-10-05-incident-auto-et-environnement](story-10-05-incident-auto-et-environnement/spec.md)
+6. [story-10-06-analyse-de-pertinence](story-10-06-analyse-de-pertinence/story.md)
+7. [story-10-07-bilan-de-fin-de-projet](story-10-07-bilan-de-fin-de-projet/spec.md)
 
 ## Context Strategy
 

@@ -41,11 +41,11 @@ s1
 
 ## Stories
 
-1. **story-04-01-memoire-native-par-plateforme**
-2. **story-04-02-next-atterrit-sur-laction-utile**
-3. **story-04-03-verify-stale-reprouve-en-bloc**
-4. **story-04-04-rappel-de-commit-explique**
-5. **story-04-05-prefixe-commun-des-commandes**
+1. [story-04-01-memoire-native-par-plateforme](story-04-01-memoire-native-par-plateforme/spec.md)
+2. [story-04-02-next-atterrit-sur-laction-utile](story-04-02-next-atterrit-sur-laction-utile/spec.md)
+3. [story-04-03-verify-stale-reprouve-en-bloc](story-04-03-verify-stale-reprouve-en-bloc/spec.md)
+4. [story-04-04-rappel-de-commit-explique](story-04-04-rappel-de-commit-explique/spec.md)
+5. [story-04-05-prefixe-commun-des-commandes](story-04-05-prefixe-commun-des-commandes/spec.md)
 
 ## Context Strategy
 

@@ -32,11 +32,11 @@ Chaîne simple : `s1` pose les types de prédiction dans le moteur ; `s2` à `s5
 
 ## Stories
 
-1. **story-05-01-reality-check-compte**
-2. **story-05-02-format-de-synthese-ciblee**
-3. **story-05-03-relire-avant-noter-et-cas-d-echec**
-4. **story-05-04-pas-de-solution-avant-la-frappe**
-5. **story-05-05-profil-de-tuteur-et-preuve-de-transfert**
+1. [story-05-01-reality-check-compte](story-05-01-reality-check-compte/spec.md)
+2. [story-05-02-format-de-synthese-ciblee](story-05-02-format-de-synthese-ciblee/story.md)
+3. [story-05-03-relire-avant-noter-et-cas-d-echec](story-05-03-relire-avant-noter-et-cas-d-echec/story.md)
+4. [story-05-04-pas-de-solution-avant-la-frappe](story-05-04-pas-de-solution-avant-la-frappe/story.md)
+5. [story-05-05-profil-de-tuteur-et-preuve-de-transfert](story-05-05-profil-de-tuteur-et-preuve-de-transfert/spec.md)
 
 ## Context Strategy
 

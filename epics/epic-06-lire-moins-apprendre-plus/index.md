@@ -30,9 +30,9 @@ Chaîne simple : `s1`, `s2` modifient `docs.js` ; `s3` ajoute le budget au sché
 
 ## Stories
 
-1. **story-06-01-sources-secondaires-hors-quota**
-2. **story-06-02-extrait-condense-par-phase**
-3. **story-06-03-budget-de-lecture-controle**
+1. [story-06-01-sources-secondaires-hors-quota](story-06-01-sources-secondaires-hors-quota/spec.md)
+2. [story-06-02-extrait-condense-par-phase](story-06-02-extrait-condense-par-phase/spec.md)
+3. [story-06-03-budget-de-lecture-controle](story-06-03-budget-de-lecture-controle/story.md)
 
 ## Context Strategy
 

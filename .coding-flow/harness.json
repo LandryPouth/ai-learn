@@ -136,7 +136,9 @@
     "**/id_ed25519",
     "**/*.pem",
     "**/*.key",
-    "node_modules/**"
+    "node_modules/**",
+    ".coding-flow/runs/**",
+    ".coding-flow/ledger.jsonl"
   ],
   "sensitiveGlobs": [
     "**/.env*",

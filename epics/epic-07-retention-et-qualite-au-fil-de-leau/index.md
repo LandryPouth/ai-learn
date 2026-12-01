@@ -36,9 +36,9 @@ s1
 
 ## Stories
 
-1. **story-07-01-revisite-echue-dans-next**
-2. **story-07-02-revisite-sans-notes**
-3. **story-07-03-norm-au-fil-de-la-frappe**
+1. [story-07-01-revisite-echue-dans-next](story-07-01-revisite-echue-dans-next/spec.md)
+2. [story-07-02-revisite-sans-notes](story-07-02-revisite-sans-notes/spec.md)
+3. [story-07-03-norm-au-fil-de-la-frappe](story-07-03-norm-au-fil-de-la-frappe/spec.md)
 
 ## Context Strategy
 
