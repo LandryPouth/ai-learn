@@ -1,0 +1,216 @@
+#!/bin/bash
+# pre-commit — fast and solid (git skill, 2026-12-12).
+#
+# A commit checks what it touches, in about half a minute; the full suite runs in the
+# story's closing verify and in CI (or at pre-push in a repo without CI). Study behind it:
+# one day of binah-shelf, 26 commits that re-ran the whole suite held a heavy slot 250 min.
+#
+#   1. secrets in the staged diff (refused)
+#   2. docs-only commit (epics/, docs/, *.md, *.txt): nothing else to check
+#   3. typecheck of each touched package AND of the packages that depend on it
+#      (turbo `--filter=...<pkg>`, cached; without turbo the package's own `typecheck`)
+#   4. the unit tests related to the staged files (`vitest related` / `jest --findRelatedTests`)
+#   5. lint of the touched packages (or `project_lint` from hooks.conf)
+#   6. `project_checks` from hooks.conf, if any
+#   7. warnings: console.*, to-do markers, files over 1 MB, partially staged files
+#
+# Checks run at low CPU priority (nice) so parallel commits do not slow the heavy slots.
+# A failed check prints the tail of its output: no second run needed to read the error.
+# HOOK_FULL_SUITE=1 (or BINAH_HOOK_FULL_SUITE=1) runs the whole test suite instead of 3–5.
+# Per-project settings: <git common dir>/hooks/hooks.conf (sourced; see the git skill).
+
+set -euo pipefail
+
+hook="pre-commit"
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+common="$(git rev-parse --git-common-dir)"
+case "$common" in /*) ;; *) common="$root/$common" ;; esac
+
+# Defaults a project's hooks.conf may change.
+DOCS_ONLY_RE='^(epics|docs|specs)/|\.(md|mdx|txt)$'
+CODE_EXT_RE='\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|svelte)$'
+# hooks.conf lives next to the hooks: the versioned hooks dir (core.hooksPath) or .git/hooks.
+hooks_dir="$(git config core.hooksPath || true)"
+if [ -n "$hooks_dir" ]; then case "$hooks_dir" in /*) ;; *) hooks_dir="$root/$hooks_dir" ;; esac; else hooks_dir="$common/hooks"; fi
+[ -f "$hooks_dir/hooks.conf" ] && . "$hooks_dir/hooks.conf"
+
+ok() { [ "${AI_GIT_HOOKS_VERBOSE:-0}" = "1" ] && printf '%s\n' "$hook: ok" || true; }
+
+fail() {
+  printf '%s\n' "$hook failed: $1" >&2
+  [ "${2:-}" != "" ] && printf '%s\n' "hint: $2" >&2
+  exit 1
+}
+
+prompt_warning() {
+  local title="$1" detail="${2:-}" hint="${3:-fix or unstage the files}"
+  printf '%s\n' "$hook warning: $title" >&2
+  [ "$detail" != "" ] && printf '%s\n' "$detail" >&2 || true
+  [ "${AI_GIT_HOOKS_ALLOW_WARNINGS:-0}" = "1" ] && return 0
+  # No usable terminal (an agent, CI): an unanswered warning refuses.
+  if ! { : </dev/tty; } 2>/dev/null; then fail "$title" "$hint"; fi
+  printf '%s' "continue? [y/N] " >/dev/tty
+  read -r reply </dev/tty || reply=""
+  case "$reply" in [Yy]*) return 0 ;; *) exit 1 ;; esac
+}
+
+# run_check <label> <hint> <command…>: low priority, output kept, tail shown on failure.
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+run_check() {
+  local label="$1" hint="$2"; shift 2
+  local rc
+  # A subshell at low priority, with set -e of its own: a function (project_lint) stops at its
+  # first failing step, which `if ! …` would hide.
+  set +e
+  ( set -e; renice -n 10 -p "$BASHPID" >/dev/null 2>&1 || true; "$@" ) >"$log" 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    printf '%s\n' "$hook failed: $label" >&2
+    tail -n 40 "$log" | sed 's/^/  /' >&2
+    printf '%s\n' "hint: $hint" >&2
+    exit 1
+  fi
+}
+
+pm() { # the project's package manager
+  if [ -f pnpm-lock.yaml ]; then echo pnpm; elif [ -f yarn.lock ]; then echo yarn; else echo npm; fi
+}
+has_script() { [ -f "$1/package.json" ] && node -e 'process.exit(require(process.argv[1]).scripts?.[process.argv[2]]?0:1)' "$(cd "$1" && pwd)/package.json" "$2" 2>/dev/null; }
+pkg_name() { node -p 'require(process.argv[1]).name||""' "$(cd "$1" && pwd)/package.json" 2>/dev/null || true; }
+bin_of() { # bin_of <pkg dir> <tool>: the tool's binary for that package, or nothing
+  if [ -x "$1/node_modules/.bin/$2" ]; then echo "$1/node_modules/.bin/$2"
+  elif [ -x "node_modules/.bin/$2" ] && [ "$1" = "." ]; then echo "node_modules/.bin/$2"; fi
+}
+
+# 1. Secrets -------------------------------------------------------------------------------
+staged_added_diff() { git diff --cached --no-ext-diff --unified=0; }
+SECRET_PATTERNS=(
+  "sk_(live|test)_[A-Za-z0-9]" # written as a regex so this file does not match itself
+  "api_key[[:space:]]*=[[:space:]]*['\"][^'\"]{20,}"
+  "password[[:space:]]*=[[:space:]]*['\"][^'\"]+['\"]"
+  "secret[[:space:]]*=[[:space:]]*['\"][^'\"]+['\"]"
+  "token[[:space:]]*=[[:space:]]*['\"][^'\"]{20,}"
+)
+for pattern in "${SECRET_PATTERNS[@]}"; do
+  if staged_added_diff | grep -iE "^\+[^+].*$pattern" >/dev/null; then
+    fail "possible secret in staged diff" "remove the secret, use env vars, or unstage the file"
+  fi
+done
+
+# 2. What the commit touches ---------------------------------------------------------------
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+code_files="$(printf '%s\n' "$staged" | grep -vE "$DOCS_ONLY_RE" | sed '/^$/d' || true)"
+
+if [ -n "$code_files" ] && [ -f package.json ]; then
+  if [ "${HOOK_FULL_SUITE:-${BINAH_HOOK_FULL_SUITE:-0}}" = "1" ]; then
+    if has_script . test; then
+      ai-flow proved --hook pre-commit >/dev/null 2>&1 || run_check "tests failed" "run: $(pm) test" "$(pm)" test
+    fi
+    if has_script . lint; then run_check "lint failed" "run: $(pm) run lint" "$(pm)" run lint; fi
+  else
+    # The package of each staged file: the nearest package.json at or above it.
+    pkgs=""
+    while IFS= read -r f; do
+      d="$(dirname "$f")"
+      while [ "$d" != "." ] && [ ! -f "$d/package.json" ]; do d="$(dirname "$d")"; done
+      pkgs="$pkgs$d"$'\n'
+    done <<<"$code_files"
+    pkgs="$(printf '%s' "$pkgs" | sort -u | sed '/^$/d')"
+    turbo=""; [ -f turbo.json ] && turbo="$(bin_of . turbo)"
+
+    # 3. Typecheck, dependents included.
+    if [ -n "$turbo" ]; then
+      filters=()
+      while IFS= read -r p; do
+        [ "$p" = "." ] && continue
+        n="$(pkg_name "$p")"; [ -n "$n" ] && filters+=("--filter=...$n")
+      done <<<"$pkgs"
+      if [ ${#filters[@]} -gt 0 ]; then
+        run_check "typecheck failed (touched packages and their dependents)" \
+          "run: $turbo run typecheck ${filters[*]}" "$turbo" run typecheck "${filters[@]}" --output-logs=errors-only
+      fi
+    fi
+    while IFS= read -r p; do
+      # With turbo the packages were checked above; the root's own typecheck would be every package.
+      [ -n "$turbo" ] && continue
+      has_script "$p" typecheck || continue
+      run_check "typecheck failed in $p" "run: cd $p && $(pm) run typecheck" bash -c "cd '$p' && $(pm) run --silent typecheck"
+    done <<<"$pkgs"
+
+    # 4. Related unit tests, per package.
+    while IFS= read -r p; do
+      rel="$(printf '%s\n' "$code_files" | grep -E "$CODE_EXT_RE" | { if [ "$p" = "." ]; then cat; else grep "^$p/" | sed "s#^$p/##"; fi; } || true)"
+      [ -z "$rel" ] && continue
+      mapfile -t files <<<"$rel"
+      v="$(bin_of "$p" vitest)"; j="$(bin_of "$p" jest)"
+      if [ -n "$v" ]; then
+        run_check "related tests failed in $p" "run: cd $p && npx vitest related --run ${files[*]}" \
+          bash -c 'cd "$1" && shift && exec "$@"' _ "$p" "$root/$v" related --run --passWithNoTests "${files[@]}"
+      elif [ -n "$j" ]; then
+        run_check "related tests failed in $p" "run: cd $p && npx jest --findRelatedTests ${files[*]}" \
+          bash -c 'cd "$1" && shift && exec "$@"' _ "$p" "$root/$j" --findRelatedTests --passWithNoTests --bail "${files[@]}"
+      elif has_script "$p" test && node -e 'process.exit(/^node --test\b/.test(require(process.argv[1]).scripts.test)?0:1)' "$root/$p/package.json" 2>/dev/null; then
+        # node:test has no "related": run the staged test files themselves.
+        tests=(); for f in "${files[@]}"; do [[ "$f" =~ \.test\.(c|m)?[jt]s$ ]] && tests+=("$f"); done
+        if [ ${#tests[@]} -gt 0 ]; then
+          run_check "staged tests failed in $p" "run: cd $p && node --test ${tests[*]}" \
+            bash -c 'cd "$1" && shift && exec "$@"' _ "$p" node --test "${tests[@]}"
+        fi
+      fi
+    done <<<"$pkgs"
+
+    # 5. Lint.
+    if declare -F project_lint >/dev/null; then
+      run_check "lint failed" "see the lint output above" project_lint "$pkgs" "$code_files"
+    elif [ -n "$turbo" ]; then
+      filters=()
+      while IFS= read -r p; do
+        [ "$p" = "." ] && continue
+        n="$(pkg_name "$p")"; [ -n "$n" ] && filters+=("--filter=$n")
+      done <<<"$pkgs"
+      [ ${#filters[@]} -gt 0 ] && run_check "lint failed" "run: $turbo run lint ${filters[*]}" "$turbo" run lint "${filters[@]}" --output-logs=errors-only
+    elif has_script . lint; then
+      run_check "lint failed" "run: $(pm) run lint" "$(pm)" run --silent lint
+    fi
+
+    # 6. Project checks.
+    if declare -F project_checks >/dev/null; then
+      run_check "project checks failed" "see the output above" project_checks "$pkgs" "$code_files"
+    fi
+  fi
+fi
+
+# 7. Warnings ------------------------------------------------------------------------------
+partial="$(comm -12 <(printf '%s\n' "$code_files" | sort) <(git diff --name-only | sort) | sed '/^$/d' || true)"
+if [ -n "$partial" ]; then
+  printf '%s\n' "$hook note: partially staged, checked as on disk: $(printf '%s' "$partial" | tr '\n' ' ')" >&2
+fi
+
+if staged_added_diff | grep -E '^\+[^+].*console\.(log|debug|info)' >/dev/null; then
+  prompt_warning "console statements in staged diff" "" "remove console statements or set AI_GIT_HOOKS_ALLOW_WARNINGS=1"
+fi
+
+# Written as T[O]DO… so this file does not match itself.
+if staged_added_diff | grep -E '^\+[^+].*(T[O]DO|F[I]XME|X[X]X)' >/dev/null; then
+  prompt_warning "unfinished-work markers (to-do, fix-me) in staged diff" "" "create an issue or remove the marker"
+fi
+
+large_files="$(
+  git diff --cached --name-only -z | while IFS= read -r -d '' file; do
+    if [ -f "$file" ]; then
+      size=$(wc -c <"$file" 2>/dev/null || echo 0)
+      [ "$size" -gt 1000000 ] && printf '%s (%sKB)\n' "$file" "$((size / 1024))"
+    fi
+  done
+)" || true
+if [ -n "$large_files" ]; then
+  count=$(printf '%s\n' "$large_files" | sed '/^$/d' | wc -l | tr -d ' ')
+  sample=$(printf '%s\n' "$large_files" | sed -n '1,3p')
+  prompt_warning "large staged files: $count >1MB" "$sample" "use Git LFS, reduce size, or unstage"
+fi
+
+ok
+exit 0
