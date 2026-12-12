@@ -1,18 +1,150 @@
-#!/usr/bin/env sh
-# pre-push — runs the test suite before any push and blocks if it breaks.
+#!/bin/bash
+# pre-push — fast and solid (git skill, 2026-12-12).
 #
-# This is the "automatic verification" of ai-learn: whoever commits or pushes,
-# even another agent, cannot skip it without --no-verify (which leaves a mark
-# in the push history).
-#
-# Only becomes active once per clone, after:
-#   git config core.hooksPath .githooks
+#   1. no direct push to main/master/develop (ALLOW_PUSH_TO_MAIN=1 in hooks.conf for a config repo)
+#   2. branch name warning
+#   3. repo WITH CI (.github/workflows or HAS_CI=1 in hooks.conf): no suite, no build — the PR's
+#      CI runs both and decides the merge; each commit already checked what it touched.
+#      repo WITHOUT CI: this push is the only full gate, so the suite, lint and build run here,
+#      skipped when `ai-flow proved` says verify already proved this tree.
+#      Docs-only pushes (epics/, docs/, *.md, *.txt) run none of it.
+#      A direct push to main/master (allowed by hooks.conf) always gets the full gate:
+#      CI runs after it lands, too late to refuse it.
+#   4. files over 500 KB warning
+# HOOK_FULL_SUITE=1 (or BINAH_HOOK_FULL_SUITE=1) forces the suite and build even with CI.
+# Per-project settings: <git common dir>/hooks/hooks.conf (sourced; see the git skill).
 
-echo "→ pre-push: test suite (skipped when ai-flow proved this tree)"
+set -euo pipefail
 
-if ! { ai-flow proved --hook pre-push || npm test; }; then
-  echo "✗ Tests failing — push cancelled (use --no-verify to force)." >&2
+hook="pre-push"
+remote="${1:-origin}"
+branch="$(git rev-parse --abbrev-ref HEAD)"
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+common="$(git rev-parse --git-common-dir)"
+case "$common" in /*) ;; *) common="$root/$common" ;; esac
+
+DOCS_ONLY_RE='^(epics|docs|specs)/|\.(md|mdx|txt)$'
+BRANCH_RE='^((feature|fix|refactor|hotfix|release|docs|chore|plan|perf|test|ci|build)/[A-Za-z0-9._-]+|story-[0-9]+-[0-9]+-[a-z0-9-]+)$'
+ALLOW_PUSH_TO_MAIN=0
+HAS_CI=""
+# hooks.conf lives next to the hooks: the versioned hooks dir (core.hooksPath) or .git/hooks.
+hooks_dir="$(git config core.hooksPath || true)"
+if [ -n "$hooks_dir" ]; then case "$hooks_dir" in /*) ;; *) hooks_dir="$root/$hooks_dir" ;; esac; else hooks_dir="$common/hooks"; fi
+[ -f "$hooks_dir/hooks.conf" ] && . "$hooks_dir/hooks.conf"
+
+ok() { [ "${AI_GIT_HOOKS_VERBOSE:-0}" = "1" ] && printf '%s\n' "$hook: ok" || true; }
+
+fail() {
+  printf '%s\n' "$hook failed: $1" >&2
+  [ "${2:-}" != "" ] && printf '%s\n' "hint: $2" >&2
   exit 1
+}
+
+prompt_warning() {
+  local title="$1" detail="${2:-}" hint="${3:-fix before pushing}"
+  printf '%s\n' "$hook warning: $title" >&2
+  [ "$detail" != "" ] && printf '%s\n' "$detail" >&2 || true
+  [ "${AI_GIT_HOOKS_ALLOW_WARNINGS:-0}" = "1" ] && return 0
+  # No usable terminal (an agent, CI): an unanswered warning refuses.
+  if ! { : </dev/tty; } 2>/dev/null; then fail "$title" "$hint"; fi
+  printf '%s' "continue? [y/N] " >/dev/tty
+  read -r reply </dev/tty || reply=""
+  case "$reply" in [Yy]*) return 0 ;; *) exit 1 ;; esac
+}
+
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+run_check() {
+  local label="$1" hint="$2"; shift 2
+  local rc
+  # A subshell at low priority, with set -e of its own: a function (project_lint) stops at its
+  # first failing step, which `if ! …` would hide.
+  set +e
+  ( set -e; renice -n 10 -p "$BASHPID" >/dev/null 2>&1 || true; "$@" ) >"$log" 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    printf '%s\n' "$hook failed: $label" >&2
+    tail -n 40 "$log" | sed 's/^/  /' >&2
+    printf '%s\n' "hint: $hint" >&2
+    exit 1
+  fi
+}
+pm() { if [ -f pnpm-lock.yaml ]; then echo pnpm; elif [ -f yarn.lock ]; then echo yarn; else echo npm; fi; }
+has_script() { [ -f package.json ] && node -e 'process.exit(require(process.argv[1]).scripts?.[process.argv[2]]?0:1)' "$root/package.json" "$1" 2>/dev/null; }
+
+# 1–2. What is pushed: git gives "<local ref> <local sha> <remote ref> <remote sha>" lines on
+# stdin. Only branch updates count; a push of tags only (a release) or of deletions checks nothing.
+refs="$(cat || true)"
+if [ -n "$refs" ]; then
+  heads="$(printf '%s\n' "$refs" | awk '$3 ~ /^refs\/heads\// && $2 !~ /^0+$/ { sub(/^refs\/heads\//, "", $3); print $3 }')"
+else
+  heads="$branch" # run by hand
+fi
+[ -z "$heads" ] && { ok; SKIP_CHECKS=1; }
+for b in $heads; do
+  case "$b" in
+    main|master|develop)
+      { [ "$ALLOW_PUSH_TO_MAIN" = "1" ] && [ "$b" != "develop" ]; } || \
+        fail "direct push to $b is blocked" "create a branch and open a PR"
+      ;;
+    *)
+      printf '%s\n' "$b" | grep -qE "$BRANCH_RE" || \
+        prompt_warning "non-standard branch: $b" "expected e.g. feature/short-name or story-NN-NN-name" "rename the branch or set AI_GIT_HOOKS_ALLOW_WARNINGS=1"
+      ;;
+  esac
+done
+
+# 3. Full gate only where nothing else runs it ----------------------------------------------
+if [ -z "$HAS_CI" ]; then
+  HAS_CI=0
+  ls .github/workflows/*.y*ml >/dev/null 2>&1 && HAS_CI=1
+  [ -f .gitlab-ci.yml ] && HAS_CI=1
+fi
+docs_only=0
+base_ref="$(git merge-base HEAD "$remote/develop" 2>/dev/null || git merge-base HEAD "$remote/main" 2>/dev/null || true)"
+if [ -n "$base_ref" ] && ! git diff --name-only "$base_ref" HEAD | grep -vqE "$DOCS_ONLY_RE"; then docs_only=1; fi
+full="${HOOK_FULL_SUITE:-${BINAH_HOOK_FULL_SUITE:-0}}"
+
+# A direct push to main/master (ALLOW_PUSH_TO_MAIN) lands before any CI can refuse it: full gate.
+printf '%s\n' $heads | grep -qxE 'main|master' && full=1
+if [ "${SKIP_CHECKS:-0}" = 0 ] && [ "$docs_only" = 0 ] && { [ "$HAS_CI" = 0 ] || [ "$full" = 1 ]; }; then
+  if has_script test; then
+    ai-flow proved --hook pre-push --remote "$remote" >/dev/null 2>&1 || run_check "tests failed" "run: $(pm) test" "$(pm)" test
+  fi
+  if has_script lint; then
+    ai-flow proved --hook pre-push --remote "$remote" >/dev/null 2>&1 || run_check "lint failed" "run: $(pm) run lint" "$(pm)" run lint
+  fi
+  if has_script build; then
+    run_check "build failed" "run: $(pm) run build" "$(pm)" run build
+  fi
 fi
 
-echo "✓ Tests OK — push allowed."
+# 4. Large files (not for a tags-only push)
+[ "${SKIP_CHECKS:-0}" = 1 ] || {
+if git rev-parse --verify --quiet "$remote/$branch" >/dev/null; then
+  changed_cmd=(git diff --name-only -z "$remote/$branch...HEAD")
+elif [ -n "$base_ref" ]; then
+  changed_cmd=(git diff --name-only -z "$base_ref...HEAD")
+else
+  changed_cmd=(git ls-tree -r -z --name-only HEAD)
+fi
+large_files="$(
+  "${changed_cmd[@]}" | while IFS= read -r -d '' file; do
+    if [ -f "$file" ]; then
+      size=$(wc -c <"$file" 2>/dev/null || echo 0)
+      [ "$size" -gt 500000 ] && printf '%s (%sKB)\n' "$file" "$((size / 1024))"
+    fi
+  done
+)" || true
+if [ -n "$large_files" ]; then
+  count=$(printf '%s\n' "$large_files" | sed '/^$/d' | wc -l | tr -d ' ')
+  sample=$(printf '%s\n' "$large_files" | sed -n '1,3p')
+  prompt_warning "large files: $count >500KB" "$sample" "use Git LFS or reduce file size"
+fi
+}
+
+ok
+# A `# >>> coding-flow (managed) >>>` block (`ai-flow hook install`) may follow: the installer
+# keeps it, so this script must not exit before it.
